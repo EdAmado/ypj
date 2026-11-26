@@ -44,6 +44,15 @@
 
 	<p>{{ message }}</p>
 
+	{% if url %}
+	<!-- Opened with ?url= (from the YouTube userscript): start right away -->
+	<script>
+		document.querySelector("button").disabled = true;
+		document.querySelector("p").textContent = "Downloading... this page updates when it finishes.";
+		document.querySelector("form").submit();
+	</script>
+	{% endif %}
+
 </body>
 
 </html>
