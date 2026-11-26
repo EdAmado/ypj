@@ -520,12 +520,14 @@ def process_url(url):
 # --------------------------------------------------
 
 @app.get("/", response_class=HTMLResponse)
-async def home(request: Request):
+async def home(request: Request, url: str = ""):
 
+    # ?url=... prefills the form (used by the YouTube userscript).
+    # Only prefill: a GET that started a download would re-run on refresh.
     return templates.TemplateResponse(
         request,
         "index.html",
-        {"message": ""}
+        {"message": "", "url": url}
     )
 
 
