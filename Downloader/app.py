@@ -174,11 +174,14 @@ def download_video(video_url, video_index, playlist_dir, is_playlist):
                     "key": "FFmpegExtractAudio",
                     "preferredcodec": "opus",
                 },
-                {
-                    "key": "EmbedThumbnail",
-                },
+                # Metadata MUST run before EmbedThumbnail: once the cover is
+                # embedded in an .opus, ffmpeg sees it as a PNG video stream
+                # and the Ogg muxer refuses to copy it ("Conversion failed!").
                 {
                     "key": "FFmpegMetadata",
+                },
+                {
+                    "key": "EmbedThumbnail",
                 },
             ],
 
@@ -295,17 +298,29 @@ def download_video(video_url, video_index, playlist_dir, is_playlist):
                     "-application", "audio",
                 ]
 
+            trim_args = ["-ss", str(start), "-t", str(end - start)]
+
+            if source_is_opus:
+                # Stream copy: seek AFTER -i (output seek). With -ss before
+                # -i, ffmpeg jumps to the WebM seek point *before* the
+                # timestamp (YouTube places them ~5-10 s apart) and copies
+                # that extra audio, so chapters start/end seconds early.
+                # Output seek drops packets until the exact timestamp
+                # (20 ms precision); copying needs no decode, so it's fast.
+                input_args = ["-i", audio_file, *trim_args]
+            else:
+                # Re-encode: input seek is fast and still frame-accurate,
+                # because ffmpeg decodes from the seek point and discards
+                # samples up to the requested time.
+                input_args = [*trim_args, "-i", audio_file]
+
             cmd = [
                 "ffmpeg",
                 "-y",
                 "-hide_banner",
                 "-loglevel", "error",
 
-                # -ss BEFORE -i = fast input seek (jumps straight to the
-                # chapter instead of decoding everything before it)
-                "-ss", str(start),
-                "-t", str(end - start),
-                "-i", audio_file,
+                *input_args,
 
                 "-map", "0:a:0",
                 "-vn",
